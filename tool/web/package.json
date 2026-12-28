@@ -1,0 +1,8 @@
+{
+  "name": "yoga-web-generator",
+  "private": true,
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "yoga-layout": "3.2.1"
+  }
+}
