@@ -1,61 +1,66 @@
 # Yoga for Dart
 
-Compute flexbox layouts with [Yoga](https://www.yogalayout.dev/) 3.2.1 on native
-Dart and the web. Build a tree, calculate layout, and read each box relative to
-its parent. Your application handles rendering, input, and text measurement.
+Calculate flexbox layouts in Dart with [Yoga](https://www.yogalayout.dev/) 3.2.1.
+Describe a tree of boxes, give it the available space, and read each box's
+position and size. The same Dart API works on the VM and in browsers. Your
+application handles drawing, input, and text measurement.
 
 ## Install
 
-Requires Dart 3.13 or later in the 3.x series. Add the Git dependency to
-`pubspec.yaml` and run `dart pub get`. For reproducible builds, replace
-`main` with a commit SHA.
+With Dart 3.13 or later in the 3.x series, run this in your project directory.
 
-```yaml
-dependencies:
-  yoga:
-    git:
-      url: https://github.com/hippolabs-org/dart-yoga.git
-      ref: main
+```sh
+dart pub add yoga
 ```
 
-- **Native** builds require a C++20 toolchain. Dart's build hook compiles the
-  included Yoga sources for the target and packages the library as a code asset.
-  Use Xcode Command Line Tools on macOS, Clang or GCC on Linux, or Visual Studio
-  with the C++ workload on Windows.
-- **Web** builds include the official `yoga-layout` WebAssembly engine and its
-  JavaScript loader. The default setup needs no npm install, CDN, or separate
-  asset. Both Dart-to-JavaScript and Dart-to-Wasm use this engine.
+[pub.dev](https://pub.dev/packages/yoga) supplies the engine sources and web
+bundle. Native builds need a C++20 compiler. See [Build requirements](#build-requirements)
+for platform details.
 
-## Calculate a layout
+## Lay out a row
+
+Give the sidebar 100 points and leave a 12-point gap. With `flexGrow = 1`,
+the content takes all the remaining width. When the row shrinks, the same
+nodes calculate a new layout.
 
 ```dart
 import 'package:yoga/yoga.dart';
 
 Future<void> main() async {
   await Yoga.initialize();
+
+  // A fixed-width sidebar, a 12-point gap, and a flexible content area.
   final root = YogaNode()
-    ..width = 400
-    ..height = 100
     ..flexDirection = .row
     ..gap = 12;
   try {
     final sidebar = YogaNode()..width = 100;
     final content = YogaNode()..flexGrow = 1;
     root.addChildren([sidebar, content]);
-    root.calculateLayout();
-    print(content.layout); // left 112, top 0, width 288, height 100
 
-    sidebar.width = 120;
-    root.calculateLayout();
-    print(content.layout.width); // 268
+    // Reuse the same nodes as the available width changes.
+    for (final width in [400.0, 320.0]) {
+      root.calculateLayout(width: width, height: 100);
+      final box = content.layout;
+      print('Row $width: content starts at ${box.left} and is ${box.width} wide.');
+    }
   } finally {
+    // The root owns both children and releases them here.
     root.dispose();
   }
 }
 ```
 
-Run the [example](example/yoga.dart) from a checkout with
-`dart run example/yoga.dart`.
+The example prints these two lines.
+
+```text
+Row 400.0: content starts at 112.0 and is 288.0 wide.
+Row 320.0: content starts at 112.0 and is 208.0 wide.
+```
+
+To try it in your project, save the code as `bin/layout.dart` and run
+`dart run bin/layout.dart`. The [runnable example](example/yoga.dart) is also
+available in the repository.
 
 ## Working with trees
 
@@ -77,21 +82,29 @@ Run the [example](example/yoga.dart) from a checkout with
 
 ### Measure content
 
-Supply a synchronous callback for leaves whose intrinsic size comes from your
-application. For example, a leaf with a preferred width of 80 points can fit
-within the available width.
+Use a synchronous measure callback for content whose dimensions come from your
+application. This leaf prefers 80 points but fits into a narrower container.
+Run this snippet after `await Yoga.initialize()`.
 
 ```dart
-final leaf = YogaNode(
-  measure: (constraints) {
-    final width = switch (constraints.widthMode) {
-      .undefined => 80.0,
-      .exactly => constraints.width,
-      .atMost => constraints.width.clamp(0.0, 80.0).toDouble(),
-    };
-    return (width: width, height: 16.0);
-  },
-);
+final row = YogaNode()..flexDirection = .row;
+try {
+  final leaf = YogaNode(
+    measure: (constraints) {
+      final width = switch (constraints.widthMode) {
+        .undefined => 80.0,
+        .exactly => constraints.width,
+        .atMost => constraints.width.clamp(0.0, 80.0).toDouble(),
+      };
+      return (width: width, height: 16.0);
+    },
+  );
+  row.addChild(leaf);
+  row.calculateLayout(width: 60);
+  print(leaf.layout.width); // 60.0
+} finally {
+  row.dispose();
+}
 ```
 
 Return finite, non-negative content dimensions excluding padding and borders.
@@ -101,7 +114,21 @@ avoid mutating nodes, disposing them, or starting another layout. If a callback
 throws, `calculateLayout` rethrows the error after the engine returns. Correct
 the cause and run layout again before reading the result.
 
-## Web deployment
+## Build requirements
+
+**Native.** Dart's build hook compiles the vendored Yoga sources and bundles
+the library as a code asset. Install Xcode Command Line Tools on macOS, Clang
+or GCC on Linux, or Visual Studio with the C++ workload on Windows.
+
+**Web.** Both JavaScript and Wasm builds use the bundled `yoga-layout`
+WebAssembly engine. The default setup needs no npm install, CDN, or separate
+asset. Await `Yoga.initialize()` before creating nodes.
+
+[CI](https://github.com/hippolabs-org/dart-yoga/actions/workflows/ci.yml)
+tests macOS, Linux, Windows, and Chrome with both Dart web compilers.
+Android and iOS have not been verified.
+
+### Self-host the web module
 
 The bundled loader uses a dynamic `data:` module import. If your content security
 policy blocks that import, serve a trusted, bundled ES module exporting
