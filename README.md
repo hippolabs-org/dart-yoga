@@ -124,7 +124,7 @@ or GCC on Linux, or Visual Studio with the C++ workload on Windows.
 WebAssembly engine. The default setup needs no npm install, CDN, or separate
 asset. Await `Yoga.initialize()` before creating nodes.
 
-[CI](https://github.com/hippolabs-org/dart-yoga/actions/workflows/ci.yml)
+[CI](https://github.com/flowhorn/dart-yoga/actions/workflows/ci.yml)
 tests macOS, Linux, Windows, and Chrome with both Dart web compilers.
 Android and iOS have not been verified.
 

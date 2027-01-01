@@ -1,7 +1,7 @@
 name: yoga
 description: Flexbox layouts in Dart with Meta's Yoga engine, using native assets and WebAssembly.
 version: 0.1.1
-repository: https://github.com/hippolabs-org/dart-yoga
+repository: https://github.com/flowhorn/dart-yoga
 
 environment:
   sdk: ^3.13.0
